@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Financial Advisor</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0a1020;--card:#121a30;--card2:#1a2442;--text:#eaf0ff;--muted:#8d9bc0;--line:#243055;--blue:#3b82f6;--cyan:#38bdf8;--good:#34d399;--warn:#fbbf24;--bad:#f87171;color-scheme:dark}
+:root[data-theme="light"]{--bg:#eef3fb;--card:#fff;--card2:#e4ecfb;--text:#12203f;--muted:#5c6b8f;--line:#d3ddf0;color-scheme:light}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+.logo{font-size:22px;font-weight:700}.logo i{color:var(--blue);font-style:normal}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 18px 12px;scrollbar-width:none}
+.tabs button{border:0;background:var(--card);color:var(--muted);padding:9px 16px;border-radius:20px;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.tabs button.on{background:var(--blue);color:#fff}
+main{max-width:1000px;margin:0 auto;padding:0 18px 40px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.full{grid-column:1/-1}
+h2{font-size:16px;margin:0 0 12px}
+.hero{background:linear-gradient(135deg,#2563eb,#38bdf8 70%,#a3e635);color:#fff;border:0}
+.hero small{opacity:.85}.hero .n{font-size:34px;font-weight:700;margin:4px 0}
+.muted{color:var(--muted);font-size:13px}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{border:0;background:var(--blue);color:#fff;padding:11px;border-radius:10px;font:inherit;font-weight:600;width:100%;margin-top:10px;cursor:pointer}
+.btn.s{background:var(--card2);color:var(--text)}
+.li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:8px}
+.li:last-child{border:0}
+.bar{height:8px;background:var(--card2);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar div{height:100%;border-radius:5px;background:var(--blue)}
+.pill{font-size:11px;padding:3px 9px;border-radius:12px;background:var(--card2);color:var(--muted)}
+.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px}
+.tag{border:1px solid var(--line);background:none;color:var(--muted);border-radius:10px;padding:2px 8px;font-size:11px;cursor:pointer}
+.tag.w{color:var(--good);border-color:var(--good)}.tag.r{color:var(--bad);border-color:var(--bad)}
+.ai{white-space:pre-wrap;line-height:1.55;font-size:14px;margin-top:12px}
+.alert{background:rgba(248,113,113,.12);color:var(--bad);padding:8px 12px;border-radius:10px;font-size:13px;margin-bottom:8px}
+.warn{background:rgba(251,191,36,.12);color:var(--warn)}
+svg{width:100%;display:block}
+.note{text-align:center;color:var(--muted);font-size:12px;padding:10px 18px 30px}
+</style>
+</head>
+<body>
+<header><span class="logo"><i>✦</i> Financial Advisor</span><button class="tag" id="th">Light / Dark</button></header>
+<div class="tabs" id="tabs"></div>
+<main id="main"></main>
+<div class="note">General guidance only, not professional financial advice. Data stays in this browser.</div>
+<script>
+const CATS=['Food','Transport','Rent','Shopping','Bills','Health','Entertainment','Business','Other'];
+const KW={Food:/swiggy|zomato|food|lunch|dinner|cafe|coffee|grocer|restaurant|biryani|tea/i,Transport:/uber|ola|metro|bus|fuel|petrol|auto|cab|rapido/i,Rent:/rent|pg |maintenance/i,Shopping:/amazon|flipkart|myntra|shop|cloth|shoe/i,Bills:/electric|wifi|recharge|jio|airtel|bill|emi/i,Health:/doctor|medic|pharma|gym|hospital/i,Entertainment:/netflix|movie|spotify|game|prime|hotstar/i,Business:/client|invoice|office|business|software|domain|hosting/i};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const today=()=>new Date().toISOString().slice(0,10);
+let D;try{D=JSON.parse(localStorage.getItem('fa2'))}catch(e){}
+D=D||{income:0,expenses:[],budgets:{},goals:[],bills:[]};
+const save=()=>{try{localStorage.setItem('fa2',JSON.stringify(D))}catch(e){}};
+let tab='Dashboard',aiText='',aiBusy=false,suggest='',impact='';
+const mk=()=>today().slice(0,7);
+const monthExp=()=>D.expenses.filter(e=>e.date.slice(0,7)===mk());
+const byCat=list=>{const o={};list.forEach(e=>o[e.cat]=(o[e.cat]||0)+e.amt);return o};
+const days=d=>Math.max(1,Math.ceil((new Date(d)-new Date(today()))/864e5));
+const dailyNeed=g=>Math.max(0,g.target-g.saved)/days(g.date);
+
+function guess(n){for(const c in KW)if(KW[c].test(n))return c;return 'Other'}
+function addExpense(){
+  const amt=parseFloat($('#ea').value);if(!(amt>0))return;
+  const note=$('#en').value.trim();
+  D.expenses.unshift({id:Date.now(),amt,cat:$('#ec').value,date:$('#ed').value||today(),note,tag:''});
+  const g=D.goals[0];
+  impact=g&&dailyNeed(g)>0?`This ${inr(amt)} expense delays “${g.name}” by about ${(amt/dailyNeed(g)).toFixed(1)} days.`:'';
+  save();render();
+}
+function suggestCat(){const c=guess($('#en').value);$('#ec').value=c;}
+function tagExp(id,t){const e=D.expenses.find(x=>x.id===id);e.tag=e.tag===t?'':t;save();render()}
+function del(k,id){D[k]=D[k].filter(x=>x.id!==id);save();render()}
+function setBudget(){const c=$('#bc').value,v=parseFloat($('#bv').value);if(v>0){D.budgets[c]=v;save();render()}}
+function delBudget(c){delete D.budgets[c];save();render()}
+function addGoal(){const n=$('#gn').value.trim(),t=parseFloat($('#gt').value),d=$('#gd').value;if(!n||!(t>0)||!d)return;
+  D.goals.push({id:Date.now(),name:n,target:t,saved:parseFloat($('#gs').value)||0,date:d});save();render()}
+function addToGoal(id){const v=parseFloat(prompt)||0}
+function topUp(id){const el=$('#up'+id),v=parseFloat(el.value);if(v>0){D.goals.find(g=>g.id===id).saved+=v;save();render()}}
+function addBill(){const n=$('#bn').value.trim(),a=parseFloat($('#ba').value),d=$('#bd').value;if(!n||!(a>0)||!d)return;
+  D.bills.push({id:Date.now(),name:n,amt:a,due:d});save();render()}
+function setIncome(){D.income=parseFloat($('#inc').value)||0;save();render()}
+
+function summary(){
+  const cur=byCat(monthExp());
+  return {month:mk(),monthlyIncome:D.income,spendingThisMonthByCategory:cur,monthlyBudgets:D.budgets,
+   goals:D.goals.map(g=>({name:g.name,target:g.target,saved:g.saved,deadline:g.date,perDayNeeded:Math.round(dailyNeed(g))})),
+   bills:D.bills,regretPurchases:D.expenses.filter(e=>e.tag==='r').map(e=>({amt:e.amt,cat:e.cat,note:e.note}))};
+}
+function fallbackTips(){
+  const cur=byCat(monthExp()),t=[];
+  Object.keys(D.budgets).forEach(c=>{if((cur[c]||0)>D.budgets[c])t.push(`• ${c}: you are ${inr(cur[c]-D.budgets[c])} over budget. Cut back here first.`)});
+  D.goals.forEach(g=>t.push(`• “${g.name}”: save about ${inr(dailyNeed(g)*30)} per month to reach it by ${g.date}.`));
+  const top=Object.entries(cur).sort((a,b)=>b[1]-a[1])[0];
+  if(top)t.push(`• Your biggest category is ${top[0]} (${inr(top[1])}). A 10% cut frees ${inr(top[1]*.1)} per month.`);
+  return t.join('\n')||'Add some expenses and goals first.';
+}
+async function askAI(){
+  aiBusy=true;aiText='';render();
+  try{
+    const s=await claude.use('sample');
+    if(!s)throw 0;
+    const r=await s(`You are a practical personal finance advisor for a user in India (amounts in INR). Using ONLY this data, give exactly 5 numbered, specific actions to reach their goals: say which category to cut, by how much per month, and what date effect that has. Mention any budget overruns. Be concise and friendly. Plain text, no markdown.\n\nDATA:\n${JSON.stringify(summary())}`,{cache:false});
+    aiText=r.text;
+  }catch(e){aiText='(AI is not available here, so these are built-in tips)\n\n'+fallbackTips()}
+  aiBusy=false;render();
+}
+function whatIf(){
+  const c=$('#wc').value,cut=parseFloat($('#wv').value)||0,g=D.goals[0];
+  let m=`Cutting ${inr(cut)} per month from ${c} frees ${inr(cut)} every month.`;
+  if(g){const left=g.target-g.saved,months=cut>0?Math.ceil(left/cut):'∞';m+=` Put it all toward “${g.name}” and the remaining ${inr(left)} takes about ${months} month(s).`}
+  $('#wr').textContent=m;
+}
+
+function donutBars(cur){
+  const tot=Object.values(cur).reduce((a,b)=>a+b,0)||1;
+  return Object.entries(cur).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:10px"><div class="li" style="border:0;padding:0"><span>${c}</span><b>${inr(v)}</b></div><div class="bar"><div style="width:${v/tot*100}%"></div></div></div>`).join('')||'<p class="muted">No expenses this month yet.</p>';
+}
+function trend(){
+  const ms=[];const d=new Date();
+  for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}
+  const vals=ms.map(m=>D.expenses.filter(e=>e.date.slice(0,7)===m).reduce((a,e)=>a+e.amt,0)),mx=Math.max(...vals,1);
+  return `<svg viewBox="0 0 300 130">${vals.map((v,i)=>{const h=v/mx*85;return `<rect x="${i*50+10}" y="${100-h}" width="30" height="${h}" rx="5" fill="var(--blue)"/><text x="${i*50+25}" y="118" font-size="10" text-anchor="middle" fill="var(--muted)">${ms[i].slice(5)}</text>`}).join('')}</svg>`;
+}
+function alerts(){
+  const cur=byCat(monthExp());let h='';
+  Object.keys(D.budgets).forEach(c=>{const p=(cur[c]||0)/D.budgets[c]*100;
+    if(p>=100)h+=`<div class="alert">${c}: over budget (${inr(cur[c])} of ${inr(D.budgets[c])})</div>`;
+    else if(p>=80)h+=`<div class="alert warn">${c}: ${Math.round(p)}% of budget used</div>`});
+  return h;
+}
+const opts=(sel)=>CATS.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
+
+function render(){
+  $('#tabs').innerHTML=['Dashboard','Expenses','Budgets','Goals','Bills','Advisor'].map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';render()">${t}</button>`).join('');
+  const cur=byCat(monthExp()),spent=Object.values(cur).reduce((a,b)=>a+b,0);
+  let h='';
+  if(tab==='Dashboard'){
+    const left=D.income?D.income-spent:null;
+    h=`<div class="card hero"><small>Spent this month</small><div class="n">${inr(spent)}</div><small>${left===null?'Set your income in Budgets':'Left from income: '+inr(left)}</small></div>
+    <div class="card"><h2>Alerts</h2>${alerts()||'<p class="muted">All budgets look healthy.</p>'}${D.bills.slice().sort((a,b)=>a.due.localeCompare(b.due))[0]?`<p class="muted">Next bill: ${esc(D.bills.slice().sort((a,b)=>a.due.localeCompare(b.due))[0].name)} on ${D.bills.slice().sort((a,b)=>a.due.localeCompare(b.due))[0].due}</p>`:''}</div>
+    <div class="card"><h2>By category</h2>${donutBars(cur)}</div>
+    <div class="card"><h2>Last 6 months</h2>${trend()}</div>
+    <div class="card full"><h2>Goals</h2>${D.goals.map(g=>`<div style="margin-bottom:10px"><div class="li" style="border:0;padding:0"><span>${esc(g.name)}</span><b>${inr(g.saved)} / ${inr(g.target)}</b></div><div class="bar"><div style="width:${Math.min(100,g.saved/g.target*100)}%;background:var(--good)"></div></div></div>`).join('')||'<p class="muted">No goals yet. Add one in Goals.</p>'}</div>`;
+  }
+  if(tab==='Expenses'){
+    h=`<div class="card"><h2>Add expense</h2><label>What was it? (category is guessed)</label><input id="en" placeholder="e.g. Swiggy dinner" oninput="suggestCat()">
+    <div class="row"><div><label>Amount (₹)</label><input id="ea" type="number" inputmode="decimal"></div><div><label>Category</label><select id="ec">${opts('Other')}</select></div></div>
+    <label>Date</label><input id="ed" type="date" value="${today()}"><button class="btn" onclick="addExpense()">Add expense</button>
+    ${impact?`<div class="alert warn" style="margin-top:12px">${esc(impact)}</div>`:''}</div>
+    <div class="card"><h2>Recent</h2>${D.expenses.slice(0,40).map(e=>`<div class="li"><div><div>${esc(e.note||e.cat)} <span class="pill">${e.cat}</span></div><div class="muted">${e.date}</div>
+    <button class="tag ${e.tag==='w'?'w':''}" onclick="tagExp(${e.id},'w')">Worth it</button> <button class="tag ${e.tag==='r'?'r':''}" onclick="tagExp(${e.id},'r')">Regret</button></div>
+    <span><b>${inr(e.amt)}</b> <button class="x" onclick="del('expenses',${e.id})">✕</button></span></div>`).join('')||'<p class="muted">Nothing yet.</p>'}</div>`;
+  }
+  if(tab==='Budgets'){
+    h=`<div class="card"><h2>Monthly income</h2><input id="inc" type="number" value="${D.income||''}" placeholder="₹"><button class="btn s" onclick="setIncome()">Save income</button>
+    <h2 style="margin-top:18px">Set a category limit</h2><div class="row"><select id="bc">${opts('Food')}</select><input id="bv" type="number" placeholder="Limit ₹"></div><button class="btn" onclick="setBudget()">Save limit</button></div>
+    <div class="card"><h2>Your limits</h2>${Object.keys(D.budgets).map(c=>{const u=cur[c]||0,p=u/D.budgets[c]*100;return `<div style="margin-bottom:12px"><div class="li" style="border:0;padding:0"><span>${c}</span><span>${inr(u)} / ${inr(D.budgets[c])} <button class="x" onclick="delBudget('${c}')">✕</button></span></div><div class="bar"><div style="width:${Math.min(100,p)}%;background:${p>=100?'var(--bad)':p>=80?'var(--warn)':'var(--blue)'}"></div></div></div>`}).join('')||'<p class="muted">No limits yet. Try Food or Business.</p>'}</div>`;
+  }
+  if(tab==='Goals'){
+    h=`<div class="card"><h2>New goal</h2><label>Name</label><input id="gn" placeholder="e.g. New laptop"><div class="row"><div><label>Target ₹</label><input id="gt" type="number"></div><div><label>Saved so far ₹</label><input id="gs" type="number"></div></div><label>Target date</label><input id="gd" type="date"><button class="btn" onclick="addGoal()">Add goal</button></div>
+    <div class="card"><h2>Your goals</h2>${D.goals.map(g=>`<div class="li" style="display:block"><div class="li" style="border:0;padding:0"><b>${esc(g.name)}</b><button class="x" onclick="del('goals',${g.id})">✕</button></div>
+    <div class="bar"><div style="width:${Math.min(100,g.saved/g.target*100)}%;background:var(--good)"></div></div>
+    <p class="muted">${inr(g.saved)} of ${inr(g.target)} by ${g.date}. Save about ${inr(dailyNeed(g)*30)} per month.</p>
+    <div class="row"><input id="up${g.id}" type="number" placeholder="Add savings ₹"><button class="btn s" style="margin:0" onclick="topUp(${g.id})">Add</button></div></div>`).join('')||'<p class="muted">No goals yet.</p>'}</div>`;
+  }
+  if(tab==='Bills'){
+    const tot=D.bills.reduce((a,b)=>a+b.amt,0);
+    h=`<div class="card"><h2>Add bill or subscription</h2><label>Name</label><input id="bn" placeholder="e.g. Netflix"><div class="row"><div><label>Amount ₹</label><input id="ba" type="number"></div><div><label>Next due date</label><input id="bd" type="date"></div></div><button class="btn" onclick="addBill()">Add</button></div>
+    <div class="card"><h2>Upcoming · ${inr(tot)} total</h2>${D.bills.slice().sort((a,b)=>a.due.localeCompare(b.due)).map(b=>`<div class="li"><span>${esc(b.name)}<div class="muted">Due ${b.due}</div></span><span><b>${inr(b.amt)}</b> <button class="x" onclick="del('bills',${b.id})">✕</button></span></div>`).join('')||'<p class="muted">No bills yet.</p>'}</div>`;
+  }
+  if(tab==='Advisor'){
+    h=`<div class="card full"><h2>✦ AI advisor</h2><p class="muted">Reads your expenses, limits, goals and regret tags, then tells you exactly what to change.</p>
+    <button class="btn" onclick="askAI()" ${aiBusy?'disabled':''}>${aiBusy?'Thinking…':'Get my plan'}</button><div class="ai" id="ai"></div></div>
+    <div class="card"><h2>What-if simulator</h2><div class="row"><select id="wc">${opts('Food')}</select><input id="wv" type="number" placeholder="Cut ₹ / month"></div><button class="btn s" onclick="whatIf()">Simulate</button><p class="muted" id="wr"></p></div>`;
+  }
+  $('#main').innerHTML=h;
+  if($('#ai'))$('#ai').textContent=aiText;
+}
+$('#th').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light'};
+render();
+</script>
+</body>
+</html>
